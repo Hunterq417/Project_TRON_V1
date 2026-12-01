@@ -234,7 +234,7 @@ def switch_to_tab(query: str) -> str:
                             lib.IUIAutomationSelectionItemPattern).Select()
                     except Exception:
                         _real_click(tab)
-                    title = re.sub(r" - (Memory usage|Audio playing|Pinned).*$", "", name)
+                    title = re.sub(r" - (Memory usage|Audio playing|Pinned)\b.*$", "", name)
                     return f'switched to the "{title[:70]}" tab'
     return ""
 

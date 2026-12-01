@@ -15,6 +15,7 @@ import system_status
 import computer
 import music
 import google_services
+import lookup
 import objects
 import routine
 import scheduler
@@ -353,6 +354,7 @@ TOOL_DISPATCH = {
     "use_skill": skills.use_skill,
     "switch_assistant": _switch_assistant,
     "search_site": site_search.search_site,
+    "look_up": lookup.look_up,
     "show_hidden_icons": computer.show_hidden_icons,
     "identify_object": objects.identify_object,
     "schedule_task": scheduler.schedule_task,
@@ -431,7 +433,8 @@ TOOL_DECLARATIONS = [
                        "mute, unmute (the video's own volume, not the PC's), subtitles_on, subtitles_off, fullscreen, "
                        "exit_fullscreen, status (what's on "
                        "the page). 'Skip ten seconds' is seek; 'next episode' is next_episode - different things. "
-                       "Prefer this over video_control and click_element for anything about a video.",
+                       "Prefer this over video_control and click_element to control a video. Not for questions: "
+                       "'what am I watching' is look_at_screen, a summary is look_up.",
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": list(browser_intel.ACTIONS)},
             "seconds": {"type": "number"}, "level": {"type": "number"}}, "required": ["action"]},
@@ -448,7 +451,7 @@ TOOL_DECLARATIONS = [
     {
         "name": "open_tron_browser",
         "description": "Open TRON's own Brave window (separate profile) that TRON can see inside and control. "
-                       "Optionally with a url.",
+                       "Only when the user asks to open it. Optionally with a url.",
         "parameters": {"type": "object", "properties": {"url": {"type": "string"}}},
     },
     {
@@ -512,7 +515,8 @@ TOOL_DECLARATIONS = [
     },
     {
         "name": "web_search",
-        "description": "Search the web for a query and open the results in the browser.",
+        "description": ("Open a web search in the browser. Only when the user asks to search, google or open "
+                        "something. To answer a question, call look_up and say the answer instead."),
         "parameters": {
             "type": "object",
             "properties": {"query": {"type": "string"}},
@@ -973,7 +977,7 @@ TOOL_DECLARATIONS += [
     },
 ]
 
-TOOL_DECLARATIONS += computer.DECLARATIONS + [skills.DECLARATION] + routine.DECLARATIONS + scheduler.DECLARATIONS + [site_search.DECLARATION, {
+TOOL_DECLARATIONS += computer.DECLARATIONS + [skills.DECLARATION] + routine.DECLARATIONS + scheduler.DECLARATIONS + [site_search.DECLARATION, lookup.DECLARATION, {
     "name": "not_for_me",
     "description": "Call INSTEAD of answering when what you just heard wasn't said to you: the user talking to "
                    "another person or on the phone, someone else in the room, a video or song playing, "

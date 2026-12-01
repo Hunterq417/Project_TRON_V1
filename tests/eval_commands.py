@@ -52,6 +52,10 @@ CASES = [
      lambda a: "mayukh@example.com" in str(a)),
     ("turn on dark mode", {"set_dark_mode"}, lambda a: True),
     ("take a dictation", {"start_dictation"}, lambda a: True),
+    ("what was the cricket score yesterday", {"look_up"}, lambda a: a.get("kind") == "cricket"),
+    ("summarise Lucifer season 3 episode 13", {"look_up"},
+     lambda a: a.get("kind") == "episode" and int(a.get("season", 0)) == 3 and int(a.get("episode", 0)) == 13),
+    ("search google for best gaming laptops", {"web_search", "search_site"}, lambda a: "laptop" in str(a).lower()),
     ("search github for python voice assistant repos sorted by stars", {"search_site"},
      lambda a: "github" in a.get("site", "").lower() and F(a).get("sort") in ("stars", "popular")),
 ]

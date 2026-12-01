@@ -184,3 +184,17 @@ def test_memories_are_only_forgotten_when_the_user_says_so():
     assert guard.check("forget_fact", {"key": "hindi music"}).startswith("NOT DONE")
     guard.user_said("forget my hindi music preference")
     assert guard.check("forget_fact", {"key": "hindi music"}) is None
+
+
+def test_a_question_about_the_screen_never_opens_a_browser():
+    def verdict(said, tool="open_tron_browser"):
+        guard = brain.Guard()
+        guard.user_said(said)
+        return guard.check(tool, {"url": "https://netflix.com"})
+    for question in ("can you observe my screen and tell me what I'm watching on Netflix",
+                     "what am i watching right now", "give me a summary of this episode"):
+        assert "look_at_screen" in verdict(question), question
+        assert verdict(question, "web_search") and verdict(question, "look_at_screen") is None
+    for request in ("open netflix", "search google for this episode", "play this episode on netflix",
+                    "what's the weather", "is movie ko kholo, this movie"):
+        assert verdict(request) is None, request

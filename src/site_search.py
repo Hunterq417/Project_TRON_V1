@@ -106,7 +106,8 @@ DECLARATION = {
     "description": "Search a website WITH filters in one step, by opening its search address (no clicking): Google, "
                    "YouTube, LinkedIn (jobs, posts, people, companies), Amazon, Flipkart, GitHub, Reddit, X, Maps, "
                    "Wikipedia, Spotify, or any site (Google, limited to it). Prefer this over open_website plus clicks "
-                   "for any 'search X for Y' request, and put every filter the user said into filters.",
+                   "for any 'search X for Y' request (never to answer a "
+                   "question: that's look_up), and put every filter the user said into filters.",
     "parameters": {"type": "object", "properties": {
         "site": {"type": "string", "description": "e.g. linkedin, youtube, amazon, google, github, or a domain"},
         "query": {"type": "string", "description": "the search words only, without the filters"},

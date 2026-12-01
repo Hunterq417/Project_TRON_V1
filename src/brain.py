@@ -31,6 +31,13 @@ _NO = re.compile(r"\b(?:no|nope|don'?t|do\W+not|cancel|stop|wait|nahi|mat)\b", r
 DESTRUCTIVE = tool_registry.confirmation_tools()
 FORGETTING = {"forget_routine", "forget_fact", "forget_recent_activity", "forget_browser_knowledge", "forget_face",
               "forget_voice"}
+# Asking about what's already on screen. "What am I watching on Netflix?" once opened a second browser, and the
+# model then named a film that wasn't playing.
+OPENS_BROWSER = {"open_tron_browser", "open_website", "new_tab", "web_search", "search_site"}
+_ABOUT_SCREEN = re.compile(r"\b(my|the|on) screen\b|\b(am i|i'?m|i am) (currently )?watching\b|"
+                           r"\bthis (episode|movie|film|series|video|scene)\b", re.I)
+_OPEN_WORDS = re.compile(r"\b(open|search|google|find|look up|play|start|launch|go to|show me|put on|new tab|"
+                         r"khol\w*|chala\w*|dikha\w*|dhoond\w*|dhund\w*)\b|खोल|चला|सर्च|गूगल|ढूं|ढूँ|दिखा", re.I)
 _FORGET_WORDS = re.compile(r"(forget|delete|remove|erase|clear|wipe|unlearn|bhool|mita)", re.I)
 YES_FRESH_FOR = 30.0   # seconds a "yes" counts for
 
@@ -51,9 +58,13 @@ COMMAND_MATRIX = (
     "money, or when two targets fit equally or a required detail (like an email address) is truly unknown.\n"
     "\n"
     "Command matrix (they want -> call):\n"
+    "- ANY QUESTION ('what was the score', 'summarise this episode', 'who is', 'will it rain') -> they want the "
+    "answer SPOKEN, not a browser: look_up, then say it. If 'this' is on screen, look_at_screen first to read what "
+    "it is. Settled general knowledge, maths, advice -> just answer. Scores, results, news, prices, weather, plots "
+    "-> always look_up, never from memory. Open a browser only if they say search, google, open or show\n"
     "- open an app, file, folder or game -> open_target | a website -> open_website | a new tab -> new_tab\n"
     "- search a site, with or without filters (time, sort, remote, experience, price, posts/jobs/people) -> "
-    "search_site with EVERY filter they said | search the web generally -> web_search\n"
+    "search_site with EVERY filter they said | they ask to search or google something -> web_search\n"
     "- switch to an app or a browser tab -> focus_app | close/quit (tray apps too) -> close_app | minimise -> "
     "minimize_app | arrange windows -> window_action\n"
     "- a song, artist, playlist -> play_music | pause/next/previous music -> media_* | a video in the browser "
@@ -64,7 +75,7 @@ COMMAND_MATRIX = (
     "- countdown or reminder -> set_timer | every day/weekday at a time -> schedule_task | time/date -> current_time\n"
     "- mail -> gmail_search/gmail_read; write one -> gmail_draft, then read it back and gmail_send only after "
     "yes (draft_email/send_email if Google isn't connected) | calendar -> calendar_events; book -> calendar_create\n"
-    "- what's on screen -> look_at_screen | what is this object -> identify_object | who's here -> who_is_here\n"
+    "- what's on screen, what am I watching or reading -> look_at_screen (never open or check a browser for it) | what is this object -> identify_object | who's here -> who_is_here\n"
     "- click or type on screen -> screen_elements, then click_element / type_text | the hidden-icons tray "
     "('mini tray') -> show_hidden_icons\n"
     "- remember / forget something -> remember_fact / forget_fact | their habits -> my_routine | dictation -> "
@@ -192,6 +203,10 @@ class Guard:
             # "What happened to the songs I told you" (heard as "funds") once erased four memories.
             return (f"NOT DONE: the user didn't ask to forget anything (they said: '{self.current()}'). Nothing "
                     "was deleted. Answer what they asked, or ask what they meant.")
+        said = self.current() or ""
+        if name in OPENS_BROWSER and _ABOUT_SCREEN.search(said) and not _OPEN_WORDS.search(said):
+            return ("NOT DONE: they asked about what's already on their screen, not to open anything. Nothing was "
+                    "opened. If you don't know what's on screen, call look_at_screen; to answer about it, call look_up.")
         clicking = risky_click(name, args)
         if name not in DESTRUCTIVE and not wifi_off(name, args) and not clicking:
             return None

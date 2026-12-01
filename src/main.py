@@ -162,6 +162,13 @@ def _selftest() -> None:
         path = imageio_ffmpeg.get_ffmpeg_exe()
         return f"ffmpeg present ({os.path.getsize(path) // 1_000_000} MB)"
 
+    def answers():
+        import lookup
+        text = lookup.weather("Delhi")
+        if "Delhi" not in text:
+            raise RuntimeError("look_up found no weather for Delhi")
+        return text.splitlines()[0]
+
     def google_sign_in():
         import google_services
         key = google_services.client_file()
@@ -195,7 +202,7 @@ def _selftest() -> None:
         tts.synth("Ready.")
         return f"local speech recognition, TRON's voice ({tts.VOICE}) and echo cancellation work ({time.time() - started:.1f}s)"
 
-    for name, check in (("browser_video", browser_video), ("bundled_ffmpeg", bundled_ffmpeg), ("google_sign_in", google_sign_in),
+    for name, check in (("browser_video", browser_video), ("bundled_ffmpeg", bundled_ffmpeg), ("google_sign_in", google_sign_in), ("answers", answers),
                         ("new_modules", new_modules), ("offline_speech", offline_speech)):
         checks.append(name)
         started = time.time()
