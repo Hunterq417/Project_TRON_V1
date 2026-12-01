@@ -51,8 +51,12 @@ def saved_networks() -> list:
     return [m.strip() for m in re.findall(r"All User Profile\s*:\s*(.+)", _netsh("show", "profiles"))]
 
 
-def visible_networks() -> list:
-    return [m.strip() for m in re.findall(r"^SSID \d+\s*:\s*(.+)$", _netsh("show", "networks"), re.M) if m.strip()]
+def visible_networks():
+    """Names of the Wi-Fi networks in range, or None when Windows won't say (its Location setting is off)."""
+    out = _netsh("show", "networks")
+    if "privacy-location" in out:
+        return None
+    return [m.strip() for m in re.findall(r"^SSID \d+\s*:\s*(.+)$", out, re.M) if m.strip()]
 
 
 def fix_wifi(say=lambda text: None) -> tuple:
@@ -68,7 +72,9 @@ def fix_wifi(say=lambda text: None) -> tuple:
         if online():
             return True, "Wi-Fi was switched off. It's back on and we're online, sir."
     saved = saved_networks()
-    in_range = [n for n in visible_networks() if n in saved]
+    visible = visible_networks()
+    # Not allowed to look: that isn't "nothing in range" (it once told the user so). Try the saved ones instead.
+    in_range = saved[:4] if visible is None else [n for n in visible if n in saved]
     if not saved:
         return False, "This PC has no saved Wi-Fi networks, sir, so I can't reconnect on my own."
     if not in_range:
@@ -84,6 +90,9 @@ def fix_wifi(say=lambda text: None) -> tuple:
                    creationflags=_CREATE_NO_WINDOW)
     if online():
         return True, "Fixed it by clearing the DNS cache, sir. We're online."
+    if visible is None:
+        return False, (f"I tried {', '.join(in_range)} and none got us online, sir. Windows hides which networks are "
+                       "in range while its Location setting is off, so I can't tell what else is nearby.")
     return False, (f"I connected to Wi-Fi but the internet still isn't reachable, sir. The router may be "
                    f"down. I tried {', '.join(in_range)}.")
 

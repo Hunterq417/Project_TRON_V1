@@ -222,8 +222,8 @@ def best_transcriber(gemini_key: str, openrouter_key: str = "", local_first: boo
                 return provider(wav)
             except Exception as exc:
                 errors.append(f"{name}: {exc}")
-                if " 402" in str(exc) and len(providers) > 1:
-                    # Out of credit (OpenRouter wants $0.50 on the account for audio). That won't change
+                if any(code in str(exc) for code in (" 401", " 402", " 403")) and len(providers) > 1:
+                    # A rejected key, or out of credit (OpenRouter wants $0.50 for audio). That won't change
                     # mid-dictation, so stop paying a round trip for it on every chunk.
                     providers.remove(entry)
         raise RuntimeError("; ".join(errors) or "no transcription key set")

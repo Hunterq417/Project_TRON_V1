@@ -4,6 +4,7 @@ import urllib.parse
 import webbrowser
 
 import app_index
+import bluetooth_devices
 import email_client
 import media_control
 import desktop_control
@@ -355,6 +356,7 @@ TOOL_DISPATCH = {
     "switch_assistant": _switch_assistant,
     "search_site": site_search.search_site,
     "look_up": lookup.look_up,
+    "connect_device": bluetooth_devices.connect_device,
     "show_hidden_icons": computer.show_hidden_icons,
     "identify_object": objects.identify_object,
     "schedule_task": scheduler.schedule_task,
@@ -698,8 +700,10 @@ TOOL_DECLARATIONS = [
     },
     {
         "name": "radio_status",
-        "description": ("Report whether Bluetooth and Wi-Fi are on, and the names of the Bluetooth devices connected "
-                        "right now. Use for 'which Bluetooth device am I connected to', 'are my earbuds connected'."),
+        "description": ("Report whether Bluetooth and Wi-Fi are on, the Wi-Fi network's name and signal, and the "
+                        "Bluetooth devices connected right now with their battery levels. Use for 'which Wi-Fi am I "
+                        "on', 'which Bluetooth device am I connected to', 'how much battery do my earbuds have'. "
+                        "(battery_status is the laptop's own battery.)"),
         "parameters": {"type": "object", "properties": {}},
     },
     {
@@ -977,7 +981,7 @@ TOOL_DECLARATIONS += [
     },
 ]
 
-TOOL_DECLARATIONS += computer.DECLARATIONS + [skills.DECLARATION] + routine.DECLARATIONS + scheduler.DECLARATIONS + [site_search.DECLARATION, lookup.DECLARATION, {
+TOOL_DECLARATIONS += computer.DECLARATIONS + [skills.DECLARATION] + routine.DECLARATIONS + scheduler.DECLARATIONS + [site_search.DECLARATION, lookup.DECLARATION, bluetooth_devices.DECLARATION, {
     "name": "not_for_me",
     "description": "Call INSTEAD of answering when what you just heard wasn't said to you: the user talking to "
                    "another person or on the phone, someone else in the room, a video or song playing, "

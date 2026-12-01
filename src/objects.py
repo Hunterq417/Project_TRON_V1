@@ -29,17 +29,37 @@ def identify_object(args, cfg=None) -> str:
     if source != "screen" and not getattr(cfg, "camera_enabled", False):
         return "the camera is switched off in Settings, sir"
     key = getattr(cfg, "gemini_api_key", "") or ""
-    if not key or "YOUR_" in key:
+    key = "" if "YOUR_" in key else key
+    backup = getattr(cfg, "openrouter_api_key", "") or ""
+    if not key and not backup:
         return "identifying objects needs the Gemini key (Settings > Keys), sir"
     import perception
     try:
         jpeg = perception.capture_screen_jpeg() if source == "screen" else perception.capture_camera_jpeg()
     except Exception as exc:
         return f"I couldn't take the picture: {exc}, sir"
-    return describe(jpeg, question, key)
+    return describe(jpeg, question, key, openrouter_key=backup)
 
 
-def describe(jpeg: bytes, question: str, key: str, client=None) -> str:
+def describe(jpeg: bytes, question: str, key: str, client=None, openrouter_key: str = "") -> str:
+    if key:
+        answer, failure = _ask_gemini(jpeg, question, key, client)
+        if answer:
+            return answer
+    else:
+        failure = "there's no Gemini key"
+    if openrouter_key:   # the backup: a free model, so never as good, but better than no answer
+        import openrouter
+        try:
+            return openrouter.describe_image(
+                jpeg, PROMPT.format(focus=f' ("{question}")' if question else "", who="the user"), openrouter_key)
+        except RuntimeError as exc:
+            failure = f"{failure}; the backup failed too: {exc}"
+    return f"the vision lookup failed ({failure}), sir"
+
+
+def _ask_gemini(jpeg: bytes, question: str, key: str, client=None) -> tuple:
+    """(answer, "") or ("", why it failed)."""
     from google import genai
     from google.genai import types
     client = client or genai.Client(api_key=key)
@@ -52,12 +72,12 @@ def describe(jpeg: bytes, question: str, key: str, client=None) -> str:
     for model, config in ((MODEL, search), (MODEL, None), (LITE, None)):
         try:
             reply = client.models.generate_content(model=model, contents=contents, config=config)
-            return (reply.text or "").strip() or "I couldn't make out anything clearly, sir. Try better light."
+            return (reply.text or "").strip() or "I couldn't make out anything clearly, sir. Try better light.", ""
         except Exception as exc:
             failure = exc
             if not any(code in str(exc) for code in ("429", "503", "UNAVAILABLE")):
                 break
-    return f"the vision lookup failed ({type(failure).__name__}: {str(failure)[:120]}), sir"
+    return "", f"{type(failure).__name__}: {str(failure)[:120]}"
 
 
 DECLARATION = {

@@ -49,7 +49,17 @@ def test_kind_is_forgiving_about_spelling(monkeypatch):
 
 def test_status_lists_both_radios(monkeypatch):
     _fake_run(monkeypatch, "STATE:WiFi=On\nSTATE:Bluetooth=Off")
-    assert radio_control.radio_status() == "Wi-Fi is on, Bluetooth is off, sir"
+    assert radio_control.radio_status() == \
+        "Wi-Fi is on but not connected to a network, Bluetooth is off, sir"
+
+
+def test_status_names_the_wifi_network_even_with_a_curly_quote(monkeypatch):
+    import base64
+    name = base64.b64encode("Shivansh\u2019s iPhone".encode()).decode()
+    _fake_run(monkeypatch, f"STATE:WiFi=On\nWIFI:InternetAccess:4:{name}")
+    assert radio_control.radio_status() == "Wi-Fi is on and connected to Shivansh\u2019s iPhone, signal 4 of 5, sir"
+    _fake_run(monkeypatch, f"STATE:WiFi=On\nWIFI:LocalAccess::{name}")
+    assert radio_control.radio_status().endswith("iPhone, but without internet, sir")
 
 
 def test_a_powershell_failure_does_not_raise(monkeypatch):
@@ -63,10 +73,9 @@ def test_a_powershell_failure_does_not_raise(monkeypatch):
 
 def test_status_names_the_connected_bluetooth_devices(monkeypatch):
     _fake_run(monkeypatch, "STATE:Bluetooth=On")
-    monkeypatch.setattr(radio_control, "connected_bluetooth", lambda: ["Stone 352", "OnePlus Nord Buds 3"])
-    assert radio_control.radio_status() == \
-        "Bluetooth is on and connected to Stone 352 and OnePlus Nord Buds 3, sir"
-    monkeypatch.setattr(radio_control, "connected_bluetooth", lambda: [])
+    monkeypatch.setattr(radio_control.bluetooth_devices, "describe_connected", lambda: "Stone 352 (battery 50%)")
+    assert radio_control.radio_status() == "Bluetooth is on and connected to Stone 352 (battery 50%), sir"
+    monkeypatch.setattr(radio_control.bluetooth_devices, "describe_connected", lambda: "")
     assert radio_control.radio_status() == "Bluetooth is on with no device connected, sir"
 
 
@@ -75,7 +84,7 @@ def test_a_failed_device_lookup_is_not_reported_as_nothing_connected(monkeypatch
         raise OSError("no winrt")
 
     _fake_run(monkeypatch, "STATE:Bluetooth=On")
-    monkeypatch.setattr(radio_control, "connected_bluetooth", boom)
+    monkeypatch.setattr(radio_control.bluetooth_devices, "describe_connected", boom)
     assert "couldn't read which devices" in radio_control.radio_status()
 
 

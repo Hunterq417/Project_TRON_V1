@@ -284,6 +284,11 @@ class Api:
                 "brain_debug"}
         if not changed:
             return _ok("Nothing changed")
+        if changed.get("openrouter_api_key"):
+            import openrouter
+            problem = openrouter.key_problem(changed["openrouter_api_key"])
+            if problem:
+                return {"ok": False, "message": f"Saved, but {problem}"}
         if set(changed) - live:
             return _ok(f"Saved. {self.restart_label} TRON to use the new settings", restart=True)
         return _ok("Saved")
@@ -439,11 +444,16 @@ class Server:
 
             def do_POST(self):
                 name = self.path.removeprefix("/api/")
-                if self.headers.get("X-Tron-Token") != server.token or name.startswith("_") \
+                # Read before refusing: closing with the body unread can abort the connection before the 403 arrives.
+                # A token-less caller isn't trusted with a size, so at most 1 MB of theirs is read.
+                allowed = self.headers.get("X-Tron-Token") == server.token
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length if allowed else min(max(length, 0), 1_000_000))
+                if not allowed or name.startswith("_") \
                         or not callable(getattr(server.api, name, None)):
                     return self._send(403, b'{"ok":false,"message":"not allowed"}')
                 try:
-                    args = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"[]")
+                    args = json.loads(body or b"[]")
                     result = getattr(server.api, name)(*args)
                     self._send(200, json.dumps(result, default=str).encode("utf-8"))
                 except Exception as exc:

@@ -47,6 +47,7 @@ TOOLS = {m.name: m for m in (
     _t("set_dark_mode", "display", "UPDATE"),
     # connectivity: turning Wi-Fi off can cut TRON off mid-task (Guard asks for that case)
     _t("set_radio", "connectivity", "SYSTEM_CONTROL", "medium"), _read("radio_status", "connectivity"),
+    _t("connect_device", "connectivity", "UPDATE", timeout=60),
     # status and time
     _read("battery_status", "system_status"), _read("hardware_status", "system_status"),
     _read("current_time", "system_status", "COMPUTE"),
