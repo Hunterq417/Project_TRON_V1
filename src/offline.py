@@ -192,6 +192,9 @@ def understand(said: str):
         return "_fix_wifi", {}
     for kind in ("wifi", "bluetooth"):
         if f" {kind} " in s:
+            # "is bluetooth on?" is a question: it used to match "on" and switch the radio
+            if re.search(r"\b(which|what|is|are|am|status)\b", s) and not re.search(r"\b(turn|switch)\b", s):
+                return "radio_status", {}
             if re.search(rf"\b{_OFF}\b", s):
                 return "set_radio", {"kind": kind, "enabled": False}
             if re.search(rf"\b{_ON}\b", s):

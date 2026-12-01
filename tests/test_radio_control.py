@@ -59,3 +59,30 @@ def test_a_powershell_failure_does_not_raise(monkeypatch):
     monkeypatch.setattr(radio_control, "_run", boom)
     assert "couldn't reach" in radio_control.set_radio("bluetooth", True)
     assert "couldn't read" in radio_control.radio_status()
+
+
+def test_status_names_the_connected_bluetooth_devices(monkeypatch):
+    _fake_run(monkeypatch, "STATE:Bluetooth=On")
+    monkeypatch.setattr(radio_control, "connected_bluetooth", lambda: ["Stone 352", "OnePlus Nord Buds 3"])
+    assert radio_control.radio_status() == \
+        "Bluetooth is on and connected to Stone 352 and OnePlus Nord Buds 3, sir"
+    monkeypatch.setattr(radio_control, "connected_bluetooth", lambda: [])
+    assert radio_control.radio_status() == "Bluetooth is on with no device connected, sir"
+
+
+def test_a_failed_device_lookup_is_not_reported_as_nothing_connected(monkeypatch):
+    def boom():
+        raise OSError("no winrt")
+
+    _fake_run(monkeypatch, "STATE:Bluetooth=On")
+    monkeypatch.setattr(radio_control, "connected_bluetooth", boom)
+    assert "couldn't read which devices" in radio_control.radio_status()
+
+
+def test_offline_questions_about_a_radio_never_switch_it():
+    import offline
+    for question in ("is bluetooth on", "is wifi off", "what is connected on bluetooth",
+                     "which bluetooth device am i connected to"):
+        assert offline.understand(question) == ("radio_status", {}), question
+    assert offline.understand("turn on bluetooth") == ("set_radio", {"kind": "bluetooth", "enabled": True})
+    assert offline.understand("switch wifi off") == ("set_radio", {"kind": "wifi", "enabled": False})

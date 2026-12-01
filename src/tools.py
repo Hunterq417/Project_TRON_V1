@@ -694,7 +694,8 @@ TOOL_DECLARATIONS = [
     },
     {
         "name": "radio_status",
-        "description": 'Report whether Bluetooth and Wi-Fi are currently on or off.',
+        "description": ("Report whether Bluetooth and Wi-Fi are on, and the names of the Bluetooth devices connected "
+                        "right now. Use for 'which Bluetooth device am I connected to', 'are my earbuds connected'."),
         "parameters": {"type": "object", "properties": {}},
     },
     {

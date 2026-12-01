@@ -11,7 +11,9 @@ Driven from PowerShell because reaching WinRT from Python would mean adding a
 calls. The awkward `Await` helper exists because PowerShell cannot await a
 WinRT IAsyncOperation on its own.
 """
+import asyncio
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 _KINDS = {"bluetooth": "Bluetooth", "wifi": "WiFi"}
 
@@ -103,8 +105,27 @@ def set_radio(kind: str, enabled: bool) -> str:
     return f"I couldn't change the {label} radio, sir ({out or 'no response'})"
 
 
+def connected_bluetooth() -> list:
+    """Names of the Bluetooth devices connected right now (paired but disconnected ones don't count).
+
+    Through the winrt packages bleak already brings in: about 0.1 s, where PowerShell's device list took 10."""
+    from winrt.windows.devices.bluetooth import BluetoothConnectionStatus, BluetoothDevice, BluetoothLEDevice
+    from winrt.windows.devices.enumeration import DeviceInformation
+
+    async def find():
+        names = []
+        for kind in (BluetoothDevice, BluetoothLEDevice):   # classic (audio) and low energy (mice, watches)
+            selector = kind.get_device_selector_from_connection_status(BluetoothConnectionStatus.CONNECTED)
+            names += [d.name for d in await DeviceInformation.find_all_async_aqs_filter(selector) if d.name]
+        return list(dict.fromkeys(names))   # a device can be listed as both kinds
+
+    # Its own thread: the caller's may be a COM apartment (UI Automation) where WinRT can't deliver the result.
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(lambda: asyncio.run(asyncio.wait_for(find(), 8))).result()
+
+
 def radio_status() -> str:
-    """What the radios are currently doing."""
+    """What the radios are doing, and which Bluetooth devices are connected."""
     try:
         out = _run(_STATUS)
     except Exception as exc:
@@ -114,7 +135,14 @@ def radio_status() -> str:
         if line.startswith("STATE:"):
             kind, _, state = line[len("STATE:"):].partition("=")
             label = "Bluetooth" if kind == "Bluetooth" else "Wi-Fi" if kind == "WiFi" else kind
-            states.append(f"{label} is {state.lower()}")
+            text = f"{label} is {state.lower()}"
+            if kind == "Bluetooth" and state == "On":
+                try:
+                    names = connected_bluetooth()
+                    text += f" and connected to {' and '.join(names)}" if names else " with no device connected"
+                except Exception:
+                    text += " but I couldn't read which devices are connected"
+            states.append(text)
     if not states:
         return "I couldn't read the radios, sir"
     return ", ".join(states) + ", sir"
