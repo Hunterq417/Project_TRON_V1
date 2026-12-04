@@ -156,6 +156,7 @@ class OrbUI:
         self._last_key = None
         self._placed = False
         self._quitting = False
+        self._ui_calls = []   # work other threads hand to this (the Tk) thread: Tk must only be touched here
         self._state = "idle"
         self._audio_level = 0.0
         self._smoothed_level = 0.0
@@ -341,7 +342,16 @@ class OrbUI:
                 pass
             self._root.after(_FRAME_MS, self._tick)   # keep trying; do not die silently
 
+    def run_on_ui(self, fn) -> None:
+        """Run fn(root) on the GUI thread at the next frame. Safe to call from any thread."""
+        self._ui_calls.append(fn)
+
     def _frame(self) -> None:
+        while self._ui_calls:
+            try:
+                self._ui_calls.pop(0)(self._root)
+            except Exception:
+                pass
         if self._quitting:
             self._root.quit()
             self._root.destroy()

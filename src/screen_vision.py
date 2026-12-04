@@ -24,6 +24,7 @@ visible, or two different controls fit equally well, reply {{"found": false, "wh
 
 user32 = ctypes.windll.user32
 _teach = [False]   # teach mode: point and explain instead of clicking
+ui_call = None     # main.py sets this to the orb's run_on_ui; without it (tests, dev) a child process draws
 
 
 def teaching() -> bool:
@@ -120,7 +121,11 @@ def pointer_command(x: int, y: int, label: str) -> list:
 
 
 def point(x: int, y: int, label: str) -> None:
-    """A pulsing ring at (x, y) for a few seconds, in its own process (Tk needs its own main thread)."""
+    """A pulsing ring at (x, y) for a few seconds. Drawn by TRON's own GUI loop when it runs: the packed exe
+    takes 10-15 s to start a second copy of itself, far too late for "click here"."""
+    if ui_call is not None:
+        ui_call(lambda root: _draw_pointer(root, x, y, label))
+        return
     subprocess.Popen(pointer_command(x, y, label), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
@@ -166,11 +171,20 @@ def teach_mode(args, cfg=None) -> str:
 
 
 def show_pointer(x: int, y: int, label: str, seconds: float = 6.0) -> None:
-    """`TRON.exe --pointer x y label`: a click-through ring and caption that pulse at (x, y), then go."""
+    """`TRON.exe --pointer x y label`: the marker in a process of its own (dev runs and tests)."""
     import tkinter as tk
     user32.SetProcessDPIAware()
+    master = tk.Tk()
+    master.withdraw()
+    _draw_pointer(master, x, y, label, seconds, on_done=master.destroy)
+    master.mainloop()
+
+
+def _draw_pointer(master, x: int, y: int, label: str, seconds: float = 6.0, on_done=None) -> None:
+    """A click-through ring and caption that pulse at (x, y) on a Toplevel of `master`, then go."""
+    import tkinter as tk
     size, key = 140, "#010203"
-    root = tk.Tk()
+    root = tk.Toplevel(master)
     root.overrideredirect(True)
     root.attributes("-topmost", True)
     root.configure(bg=key)
@@ -189,6 +203,8 @@ def show_pointer(x: int, y: int, label: str, seconds: float = 6.0) -> None:
         t = time.monotonic() - start
         if t > seconds:
             root.destroy()
+            if on_done:
+                on_done()
             return
         canvas.delete("all")
         r = 18 + 26 * ((t * 1.2) % 1.0)
@@ -198,7 +214,6 @@ def show_pointer(x: int, y: int, label: str, seconds: float = 6.0) -> None:
         root.after(33, frame)
 
     frame()
-    root.mainloop()
 
 
 DECLARATIONS = [
