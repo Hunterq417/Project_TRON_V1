@@ -147,7 +147,9 @@ def warm_up(model=DEFAULT_MODEL) -> None:
     except Exception:
         pass
     import tts
-    for load in (("tts.engine",) if tts.VOICE not in tts.WINDOWS_VOICES else ()) + ("offline.speech_model",):
+    tts.keep_engine[0] = True   # the local brain is the main brain: keep its voice loaded
+    voice = "tts.pocket" if tts.VOICE == "online" else "tts.engine" if tts.VOICE not in tts.WINDOWS_VOICES else None
+    for load in ((voice,) if voice else ()) + ("offline.speech_model",):
         try:
             module, func = load.split(".")
             getattr(__import__(module), func)()
@@ -387,7 +389,7 @@ class LocalSession:
         self.log = log if log is not None else []
         self._should_stop = should_stop
         import tts
-        tts.VOICE = getattr(cfg, "local_voice", None) or tts.VOICE
+        tts.use(cfg)
         self.brain = local_brain or LocalBrain(persona, getattr(cfg, "local_model", None) or DEFAULT_MODEL, cfg)
         self.guard = brain.Guard()
         self.dictate_after = False

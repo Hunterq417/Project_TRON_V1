@@ -27,7 +27,7 @@ import config
 
 PAGE = "panel/index.html"
 VOICES = ["Orus", "Puck", "Charon", "Kore", "Fenrir", "Aoede", "Leda", "Zephyr"]
-LOCAL_VOICES = [("david", "Microsoft David"), ("zira", "Microsoft Zira"), ("hazel", "Microsoft Hazel (British)"),
+LOCAL_VOICES = [("online", "Same as my online voice"), ("david", "Microsoft David"), ("zira", "Microsoft Zira"), ("hazel", "Microsoft Hazel (British)"),
                 ("am_michael", "Michael (Kokoro)"), ("am_adam", "Adam (Kokoro)"), ("bm_george", "George (Kokoro, British)"),
                 ("af_heart", "Heart (Kokoro)"), ("bf_emma", "Emma (Kokoro, British)")]
 UI_MODELS = [("dust-orb", "Dust Orb"), ("aurora-orb", "Aurora Orb"), ("halo-ring", "Halo Ring")]
@@ -345,7 +345,7 @@ class Api:
         }
         values = {k: data.get(k) for k in options}
         values.update(brain=data.get("brain", "gemini"), ui_model=data.get("ui_model", "halo-ring"),
-                      wake_mode=data.get("wake_mode", "hotkey"), local_voice=data.get("local_voice", "david"),
+                      wake_mode=data.get("wake_mode", "hotkey"), local_voice=data.get("local_voice", "online"),
                       voice_name=data.get("voice_name", "Orus"), mic_device=data.get("mic_device") or "",
                       speaker_device=data.get("speaker_device") or "", local_model=data.get("local_model", "qwen3.5:4b"))
         defaults = {"local_brain_enabled": True, "memory_enabled": True, "announce_calls": True, "greet_by_face": True}
@@ -470,7 +470,9 @@ class Api:
 
     def _act_test_voice(self, _):
         import tts
-        tts.VOICE = _cfg().get("local_voice", tts.VOICE)
+        data = _cfg()
+        tts.VOICE = data.get("local_voice", "online")
+        tts.ONLINE_VOICE = str(data.get("voice_name") or tts.ONLINE_VOICE).lower()
         threading.Thread(target=lambda: tts.say("This is how I sound, sir."), daemon=True).start()
         return _ok("Speaking")
 

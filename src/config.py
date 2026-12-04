@@ -60,9 +60,9 @@ def update_config_file(patch: dict) -> dict:
 # falls back to the default one, so selecting JARVIS changes the voice
 # immediately and picks up its own character as soon as you write it.
 DEFAULT_ASSISTANTS = [
-    {"id": "tron", "name": "TRON", "voice": "Orus", "local_voice": "david", "persona_path": "persona.txt"},
-    {"id": "jarvis", "name": "JARVIS", "voice": "Charon", "local_voice": "david", "persona_path": "personas/jarvis.txt"},
-    {"id": "friday", "name": "FRIDAY", "voice": "Aoede", "local_voice": "zira", "persona_path": "personas/friday.txt"},
+    {"id": "tron", "name": "TRON", "voice": "Orus", "local_voice": "online", "persona_path": "persona.txt"},
+    {"id": "jarvis", "name": "JARVIS", "voice": "Charon", "local_voice": "online", "persona_path": "personas/jarvis.txt"},
+    {"id": "friday", "name": "FRIDAY", "voice": "Aoede", "local_voice": "online", "persona_path": "personas/friday.txt"},
 ]
 
 
@@ -100,7 +100,7 @@ class Config:
     # Parakeet hears, a model in Ollama thinks, Kokoro speaks. Gemini mode falls back to local when offline.
     brain: str = "gemini"
     local_model: str = "qwen3.5:4b"
-    local_voice: str = "david"   # a Windows voice (david, zira, hazel) or a Kokoro voice (e.g. am_michael)
+    local_voice: str = "online"  # "online" (the online voice, cloned), a Windows voice (david, zira) or Kokoro
     # The local brain's limits and switches (see local_brain.py). brain_debug writes each decision into the
     # conversation log; memory_weights overrides memory_service.WEIGHTS.
     brain_max_tool_calls: int = 8
@@ -146,7 +146,7 @@ def load_config() -> Config:
         openrouter_api_key=data.get("openrouter_api_key", ""),
         brain=data.get("brain", "gemini"),
         local_model=data.get("local_model", "qwen3.5:4b"),
-        local_voice=data.get("local_voice", "david"),
+        local_voice=data.get("local_voice", "online"),
         brain_max_tool_calls=int(data.get("brain_max_tool_calls", 8)),
         brain_max_replans=int(data.get("brain_max_replans", 2)),
         brain_debug=bool(data.get("brain_debug", False)),

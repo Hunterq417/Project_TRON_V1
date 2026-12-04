@@ -492,12 +492,15 @@ def main() -> None:
         if getattr(cfg, "brain", "gemini") == "local":
             import local_brain
             import tts
-            tts.VOICE = cfg.local_voice
+            tts.use(cfg)
             threading.Thread(target=local_brain.warm_up, args=(cfg.local_model,), daemon=True).start()
         print(ready_message)
         # Own thread: greet() runs a whole conversation, and on_gui_ready is on
         # the orb's GUI thread — blocking it would freeze the orb for the length
         # of the greeting.
+        import tts
+        tts.use(cfg)   # offline announcements ("the internet is down") speak in the online voice too
+        threading.Thread(target=tts.prepare_online_voice, args=(cfg,), daemon=True, name="tron-voice-clone").start()
         greeting = _GREETING + (f" TRON was closed unexpectedly at {crashed_at} and has just started again by "
                                 "itself: say so in a few words, then carry on." if crashed_at else "")
         threading.Thread(target=lambda: machine.greet(greeting), daemon=True).start()

@@ -99,19 +99,16 @@ def fix_wifi(say=lambda text: None) -> tuple:
 
 # --------------------------------------------------------------------------- speaking
 class Voice:
-    """Windows' own text-to-speech (SAPI): installed on every Windows PC, needs no internet."""
+    """TRON's voice with no internet: the online voice cloned on this PC (tts.py), falling back to Windows' own
+    speech. This used to be Windows' Microsoft David, hard-wired: offline TRON sounded like someone else."""
 
     def __init__(self):
-        import comtypes.client
-        self._voice = comtypes.client.CreateObject("SAPI.SpVoice")
-        for i in range(self._voice.GetVoices().Count):   # prefer a male voice, closer to TRON's
-            token = self._voice.GetVoices().Item(i)
-            if "david" in token.GetDescription().lower():
-                self._voice.Voice = token
-                break
+        import tts
+        tts.pocket(wait=False)   # start loading the engine now; the pre-made lines cover the wait
 
     def say(self, text: str) -> None:
-        self._voice.Speak(text)
+        import tts
+        tts.say(text)
 
 
 # --------------------------------------------------------------------------- hearing

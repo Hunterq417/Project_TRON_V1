@@ -103,9 +103,10 @@ def test_the_speaker_follows_windows_when_not_pinned(monkeypatch):
     assert audio_io.resolve_output(3) == 3
 
 
-def test_microsoft_david_is_the_default_voice():
+def test_microsoft_david_still_speaks_when_chosen(monkeypatch):
+    monkeypatch.setattr(tts, "VOICE", "david")      # the default is now "online" (test_offline_voice.py)
     audio, rate = tts.synth("Ready.")
-    assert tts.VOICE == "david" and rate == 22050 and 0.3 < len(audio) / rate < 3
+    assert rate == 22050 and 0.3 < len(audio) / rate < 3
 
 
 def test_a_request_cut_off_mid_sentence_keeps_listening(monkeypatch):

@@ -17,7 +17,7 @@ def test_switching_assistant_saves_the_choice_and_changes_voice_and_persona(tmp_
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["active_assistant"] == "friday" and data["gemini_api_key"] == "k"   # nothing else touched
     friday = config.active_assistant(data)
-    assert friday["voice"] == "Aoede" and friday["local_voice"] == "zira"
+    assert friday["voice"] == "Aoede" and friday["local_voice"] == "online"   # offline: her online voice, cloned
     assert "only three" in tools.TOOL_DISPATCH["switch_assistant"]({"name": "siri"}, None)
 
 
