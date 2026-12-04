@@ -313,7 +313,7 @@ def main() -> None:
     # the main thread running the GUI loop.
     orb = OrbUI()
     import screen_vision
-    screen_vision.ui_call = orb.run_on_ui   # teach mode's marker is drawn by this GUI loop: no slow second exe
+    screen_vision.ui_call = getattr(orb, "run_on_ui", None)   # teach mode's marker is drawn by this GUI loop: no slow second exe
     dash = Dashboard()
     panel = []   # the control panel, built on the GUI thread once the loop is running
     restart = []  # set by the panel's Restart button; acted on once this instance has shut down
