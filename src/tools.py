@@ -20,6 +20,7 @@ import lookup
 import objects
 import routine
 import scheduler
+import shortcuts
 import site_search
 import skills
 import timers
@@ -356,6 +357,9 @@ TOOL_DISPATCH = {
     "switch_assistant": _switch_assistant,
     "search_site": site_search.search_site,
     "look_up": lookup.look_up,
+    "run_shortcut": shortcuts.run_shortcut,
+    "save_shortcut": shortcuts.save_shortcut,
+    "forget_shortcut": shortcuts.forget_shortcut,
     "connect_device": bluetooth_devices.connect_device,
     "show_hidden_icons": computer.show_hidden_icons,
     "identify_object": objects.identify_object,
@@ -981,7 +985,7 @@ TOOL_DECLARATIONS += [
     },
 ]
 
-TOOL_DECLARATIONS += computer.DECLARATIONS + [skills.DECLARATION] + routine.DECLARATIONS + scheduler.DECLARATIONS + [site_search.DECLARATION, lookup.DECLARATION, bluetooth_devices.DECLARATION, {
+TOOL_DECLARATIONS += computer.DECLARATIONS + [skills.DECLARATION] + routine.DECLARATIONS + scheduler.DECLARATIONS + [site_search.DECLARATION, lookup.DECLARATION, bluetooth_devices.DECLARATION, *shortcuts.DECLARATIONS, {
     "name": "not_for_me",
     "description": "Call INSTEAD of answering when what you just heard wasn't said to you: the user talking to "
                    "another person or on the phone, someone else in the room, a video or song playing, "

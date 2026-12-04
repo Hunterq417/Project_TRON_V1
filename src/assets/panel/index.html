@@ -240,6 +240,7 @@ dialog li span { color: var(--ink-3); font-size: 13px; }
       <h2>About you</h2><ul class="rows" id="facts"></ul>
       <h2>Habits I've noticed</h2><ul class="rows" id="routines"></ul>
       <h2>Recurring tasks</h2><ul class="rows" id="schedules"></ul>
+      <h2>Shortcuts</h2><ul class="rows" id="shortcuts"></ul>
       <h2>Skills</h2><ul class="rows" id="skills"></ul>
       <div class="quick" style="margin-top:12px"><button class="btn" data-act="add_skill">Add a skill</button><button class="btn" data-act="open_skills">Open skills folder</button></div>
     </section>
@@ -299,7 +300,8 @@ const SAMPLE = {
   conversation: [["you","phone can you observe my screen?"],["tron","Let me take a look, sir."],["did","look_at_screen()"],["tron","You're on the Cloudflare app and it shows connected. Want me to check something specific?"]],
   memory: { facts: [["name","Shivansh"],["hindi_music","Karan Aujla"],["browser","Brave"],["game","Valorant — don't interrupt while playing"]],
     routines: [["Opens Spotify in the evening", 4],["Plays Valorant on Fridays at night", 3]],
-    schedules: [["a1","09:00 weekdays","Read me my unread mail"]], skills: [["morning-routine","Open mail, calendar and the news"]] },
+    schedules: [["a1","09:00 weekdays","Read me my unread mail"]], skills: [["morning-routine","Open mail, calendar and the news"]],
+    shortcuts: [["focus mode","close app (Slack), then open target (Notion)","you taught it"]] },
   people: [["Shivansh","face and voice"],["Mayukh","face"]],
   words: { dictionary: [["cloud code","Claude Code"],["drone","TRON"]], dictations: [["Today 18:20","Draft the release notes for the TRON update and send them to the team"]] },
   settings: { values: { brain:"gemini", local_brain_enabled:false, voice_name:"Orus", local_voice:"david", mic_device:"", speaker_device:"", wake_mode:"openwakeword", ui_model:"dust-orb", camera_enabled:true, screen_enabled:true, announce_calls:true, announce_messages:false, hotspot_ssid:"", gemini_api_key_set:true },
@@ -403,6 +405,8 @@ const LOAD = {
     rows($("#facts"), m.facts, ([k, v]) => `<li><div class="grow">${esc(v)}<div class="sub">${esc(k.replace(/_/g, " "))}</div></div><button class="btn danger x" data-forget="${esc(k)}">Forget</button></li>`, "Nothing yet. Tell TRON “remember that…”.");
     rows($("#routines"), m.routines, ([d, n]) => `<li><div class="grow">${esc(d)}<div class="sub">seen on ${n} days · a guess, not a fact</div></div></li>`, "Nothing yet. A habit shows up after it's seen on three different days.");
     rows($("#schedules"), m.schedules, ([id, when, task]) => `<li><div class="grow">${esc(task)}<div class="sub">${esc(when)}</div></div><button class="btn danger x" data-cancel="${esc(id)}">Cancel</button></li>`, "None. Say “every weekday at 9, read me my mail”.");
+    rows($("#shortcuts"), m.shortcuts || [], ([n, steps, how]) => `<li><div class="grow">“${esc(n)}”<div class="sub">${esc(steps)} · ${esc(how)}</div></div><button class="btn danger x" data-shortcut="${esc(n)}">Remove</button></li>`, "None yet. Say “when I say focus mode, close Slack and open Notion”, or ask for the same thing twice.");
+    $$("[data-shortcut]").forEach(b => b.onclick = async () => { b.closest("li").remove(); toast((await api.forget_shortcut(b.dataset.shortcut)).message); });
     rows($("#skills"), m.skills, ([n, d]) => `<li><div class="grow">${esc(n)}<div class="sub">${esc(d)}</div></div><button class="btn danger x" data-skill="${esc(n)}">Remove</button></li>`, "No skills yet.");
     $$("[data-forget]").forEach(b => b.onclick = async () => { b.closest("li").remove(); toast((await api.forget_fact(b.dataset.forget)).message); });
     $$("[data-cancel]").forEach(b => b.onclick = async () => { b.closest("li").remove(); toast((await api.cancel_schedule(b.dataset.cancel)).message); });

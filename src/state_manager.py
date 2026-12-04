@@ -18,6 +18,7 @@ import memory
 import local_brain
 import offline
 import routine
+import shortcuts
 import skills
 import perception
 import tools
@@ -93,6 +94,15 @@ class State(Enum):
 
 
 _RETRIGGERABLE = (State.IDLE, State.ERROR)
+
+
+def _learn_turn(calls: list) -> None:
+    """Hands one turn's tool calls to shortcuts.observe (twice the same way: a shortcut). Never fails a turn."""
+    if len(calls) >= 2:
+        try:
+            shortcuts.observe(calls[0][0] or "", [(name, args, result) for _said, name, args, result in calls])
+        except Exception:
+            pass   # learning is a bonus; the conversation must not notice it failing
 
 
 def _connection_dropped(exc) -> bool:
@@ -191,6 +201,7 @@ class TronStateMachine:
             brain.HOUSE_RULES,
             dictation.vocab_hint(),
             skills.context(),
+            shortcuts.context(),
             _time_context(),
             memory.long_term_context(),
             memory.recent_context(),
@@ -452,6 +463,7 @@ class TronStateMachine:
         last_user_words = [0.0]   # when the user's last transcribed words arrived
         last_activity = time.monotonic()
         last_audio = [0.0]
+        turn_calls = []   # this turn's (what the user said, tool, args, result), for learned shortcuts
         spoke_ns = [0]   # end of the user's latest speech, waiting for the reply's first audio (latency.py)
         ended_in_error = False
         fragments: list = []    # (role, text) in order: user/assistant speech, tool calls, notes
@@ -569,6 +581,8 @@ class TronStateMachine:
                                     memory.log_activity({
                                         "tool": call["name"], "args": call["args"], "result": result
                                     })
+                                    if not refused:
+                                        turn_calls.append((guard.current(), call["name"], call["args"], result))
                                     await session.send_tool_response(call["id"], call["name"], result)
                                 touch()
                             elif event["type"] == "transcript":
@@ -583,6 +597,8 @@ class TronStateMachine:
                                     guard.turn_over()
                             elif event["type"] == "turn_complete":
                                 self._quiet_turn = False
+                                _learn_turn(list(turn_calls))
+                                turn_calls.clear()   # in place: assigning would make it this function's own name
                                 self._set_state(State.THINKING)
                                 log.flush(fragments)
                             elif event["type"] == "resume_handle":

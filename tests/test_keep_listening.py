@@ -22,14 +22,14 @@ def local_session(monkeypatch, heard):
 
 
 def test_talk_to_someone_else_then_ask_tron_without_the_wake_word(monkeypatch):
-    session, spoken = local_session(monkeypatch, ["(to a friend) pass the salt", "what time is it"])
+    session, spoken = local_session(monkeypatch, ["(to a friend) pass the salt", "who won the match yesterday"])
     session.run()
-    assert spoken == ["Answer to what time is it"]
+    assert spoken == ["Answer to who won the match yesterday"]
 
 
 def test_three_in_a_row_means_they_are_talking_to_someone_else(monkeypatch):
     session, spoken = local_session(monkeypatch, ["(to a friend) a", "(to a friend) b", "(to a friend) c",
-                                                  "what time is it"])
+                                                  "who won the match yesterday"])
     session.run()
     assert spoken == []                       # back to the wake word before the fourth line
 

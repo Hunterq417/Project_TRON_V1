@@ -29,7 +29,7 @@ _NO = re.compile(r"\b(?:no|nope|don'?t|do\W+not|cancel|stop|wait|nahi|mat)\b", r
 # Tools that are hard to undo, cut TRON off mid-sentence, or reach outside the PC: the registry says which.
 # send_email is one: "Show me first" once sent a drafted message straight away.
 DESTRUCTIVE = tool_registry.confirmation_tools()
-FORGETTING = {"forget_routine", "forget_fact", "forget_recent_activity", "forget_browser_knowledge", "forget_face",
+FORGETTING = {"forget_shortcut", "forget_routine", "forget_fact", "forget_recent_activity", "forget_browser_knowledge", "forget_face",
               "forget_voice"}
 # Asking about what's already on screen. "What am I watching on Netflix?" once opened a second browser, and the
 # model then named a film that wasn't playing.
@@ -79,6 +79,8 @@ COMMAND_MATRIX = (
     "- what's on screen, what am I watching or reading -> look_at_screen (never open or check a browser for it) | what is this object -> identify_object | who's here -> who_is_here\n"
     "- click or type on screen -> screen_elements, then click_element / type_text | the hidden-icons tray "
     "('mini tray') -> show_hidden_icons\n"
+    "- a learned shortcut (see the list) -> run_shortcut | 'when I say X, do A and B', 'save that as X' -> "
+    "save_shortcut\n"
     "- remember / forget something -> remember_fact / forget_fact | their habits -> my_routine | dictation -> "
     "start_dictation | another assistant -> switch_assistant | talk not meant for you -> not_for_me\n"
 )

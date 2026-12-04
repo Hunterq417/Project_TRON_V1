@@ -169,12 +169,21 @@ class Api:
         import memory
         import routine
         import scheduler
+        import shortcuts
         import skills
         sched = [[s["id"], f'{s["time"]} {scheduler._say_days(s["days"])}', s["task"]] for s in scheduler._load()]
         return {"facts": [[f.get("key", ""), f.get("value", "")] for f in memory.all_facts()],
                 "routines": [[d, n] for d, n in routine.patterns()[:10]],
                 "schedules": sched,
-                "skills": [[s["id"], s["description"] or s["name"]] for s in skills.all_skills()]}
+                "skills": [[s["id"], s["description"] or s["name"]] for s in skills.all_skills()],
+                "shortcuts": [[name, ", then ".join(shortcuts._step_words(s) for s in item["steps"]),
+                               "you taught it" if item.get("taught") else "learned by itself"]
+                              for name, item in shortcuts.all_shortcuts().items()]}
+
+    def forget_shortcut(self, name):
+        import shortcuts
+        text = shortcuts.forget_shortcut({"name": name})
+        return _ok(text[:1].upper() + text[1:])
 
     def forget_fact(self, key):
         import memory

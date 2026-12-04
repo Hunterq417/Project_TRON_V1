@@ -29,6 +29,7 @@ from pathlib import Path
 
 import brain
 import convo_log
+import shortcuts
 import tools
 
 OLLAMA = "http://127.0.0.1:11434"
@@ -259,6 +260,7 @@ class LocalBrain:
     def system(self, said: str = "") -> str:
         """Context builder: identity, rules, the memories that matter for this request, skills, the time."""
         import memory_service
+        import shortcuts
         import skills
         now = datetime.datetime.now().strftime("%A %d %B %Y, %I:%M %p")
         tail = " ".join(m.get("content", "") for m in self.history[-6:] if m.get("role") == "user")
@@ -270,7 +272,7 @@ class LocalBrain:
                 remembered = ""   # memory unavailable: carry on with the conversation alone
         import voices
         parts = [self.persona or "You are TRON, a voice assistant that controls the user's Windows PC. Address the user as sir.",
-                 RESPONSE_RULES, INTERPRETATION_RULES, brain.COMMAND_MATRIX, brain.HOUSE_RULES, skills.context(), remembered,
+                 RESPONSE_RULES, INTERPRETATION_RULES, brain.COMMAND_MATRIX, brain.HOUSE_RULES, skills.context(), shortcuts.context(), remembered,
                  voices.context(),
                  f"The current date and time is {now}. Never guess the time; use this.",
                  f"You run entirely on this PC: your brain is the {self.model} model in Ollama, you hear with "
@@ -396,6 +398,7 @@ class LocalSession:
         self._self_started = False   # set by run(greet=True): TRON opened this conversation
         self.quiet_turn = False
         self._speak = speak
+        self.turn_calls = []   # [tool, args, result] made for the current request
 
     def _listen(self, offline):
         audio = offline.listen(getattr(self.cfg, "mic_device", None), wait_for_speech=8.0)
@@ -460,11 +463,14 @@ class LocalSession:
         if handler is None:
             return f"there is no tool called {name}"
         tools.routine.observe(name, args, self.cfg)
+        self.turn_calls.append([name, args, None])   # the result is filled in below, for learned shortcuts
         self.handed_over = self.handed_over or name == "switch_assistant"
         import latency
         began = latency.now_ns()
         try:
-            return str(handler(args, self.cfg))
+            result = str(handler(args, self.cfg))
+            self.turn_calls[-1][2] = result
+            return result
         except Exception as exc:
             return f"that failed, sir: {type(exc).__name__}: {exc}"
         finally:
@@ -496,6 +502,13 @@ class LocalSession:
             self._set_state("ACTING")
             import latency
             heard = latency.now_ns()   # speech already ended and was transcribed: this measures thinking
+            self.turn_calls = []
+            simple = shortcuts.fast_command(said)
+            if simple and not self.guard.check(*simple):
+                # Fast path, from Atticus: a sentence that is only "open spotify" or "volume 30" needs no model.
+                self.log.append(("note", f"fast path: {simple[0]}"))
+                self.say(self.run_tool(*simple))
+                continue
             try:
                 answer = self.brain.reply(said, self.guard, self.run_tool, self.log)
             except Exception as exc:
@@ -503,6 +516,11 @@ class LocalSession:
                 self.log.append(("note", f"local brain failed: {type(exc).__name__}: {exc}"))
             self.guard.turn_over()
             latency.record("response", heard, brain="local")
+            if len(self.turn_calls) >= 2:
+                try:
+                    shortcuts.observe(said, [tuple(call) for call in self.turn_calls])
+                except Exception:
+                    pass   # learning is a bonus; never let it end the conversation
             if self.quiet_turn:          # not said to TRON: say nothing, keep listening
                 self.quiet_turn = False
                 quiet_streak += 1

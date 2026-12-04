@@ -48,6 +48,9 @@ TOOLS = {m.name: m for m in (
     # connectivity: turning Wi-Fi off can cut TRON off mid-task (Guard asks for that case)
     _t("set_radio", "connectivity", "SYSTEM_CONTROL", "medium"), _read("radio_status", "connectivity"),
     _t("connect_device", "connectivity", "UPDATE", timeout=60),
+    # learned shortcuts: replay never holds a step that needs a yes (shortcuts.py checks each step)
+    _t("run_shortcut", "shortcuts", "UPDATE", timeout=120), _t("save_shortcut", "shortcuts", "CREATE"),
+    _t("forget_shortcut", "shortcuts", "DELETE", "medium"),
     # status and time
     _read("battery_status", "system_status"), _read("hardware_status", "system_status"),
     _read("current_time", "system_status", "COMPUTE"),
