@@ -296,6 +296,16 @@ def main() -> None:
     if not _only_instance():
         return      # TRON is already running: two would both answer every "hey tron"
 
+    import watchdog
+    watchdog.record_crashes()
+    crashed_at = watchdog.started()
+    try:
+        import autostart
+        if autostart.is_enabled():   # starts with Windows, so keep it running too (off when autostart is off)
+            threading.Thread(target=watchdog.install, daemon=True, name="tron-watchdog-install").start()
+    except Exception:
+        pass
+
     if not config_module.CONFIG_PATH.exists():
         setup_wizard.run_first_time_setup()
         if not config_module.CONFIG_PATH.exists():
@@ -488,7 +498,9 @@ def main() -> None:
         # Own thread: greet() runs a whole conversation, and on_gui_ready is on
         # the orb's GUI thread — blocking it would freeze the orb for the length
         # of the greeting.
-        threading.Thread(target=lambda: machine.greet(_GREETING), daemon=True).start()
+        greeting = _GREETING + (f" TRON was closed unexpectedly at {crashed_at} and has just started again by "
+                                "itself: say so in a few words, then carry on." if crashed_at else "")
+        threading.Thread(target=lambda: machine.greet(greeting), daemon=True).start()
 
     try:
         orb.run(on_gui_ready)  # blocks the main thread until orb.quit() is called
@@ -530,6 +542,8 @@ def _panel_only() -> None:
 
 
 def _quit(triggers, tray: TrayUI, orb: OrbUI, dash=None) -> None:
+    import watchdog
+    watchdog.quitting()   # on purpose: the watchdog leaves it closed (a restart starts the new one itself)
     for trigger in triggers:
         trigger.stop()
     tray.stop()

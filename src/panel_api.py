@@ -377,6 +377,8 @@ class Api:
             import autostart
             if auto is not None and auto != autostart.is_enabled():
                 (autostart.enable if auto else autostart.disable)()
+                import watchdog
+                (watchdog.install if auto else watchdog.uninstall)()
         except Exception:
             pass
         if changed.get("local_brain_enabled") is False:

@@ -117,6 +117,10 @@ class _Worker:
         if not done.wait(timeout):
             raise TimeoutError("the browser didn't respond in time")
         if "error" in box:
+            if "TargetClosed" in type(box["error"]).__name__ or "has been closed" in str(box["error"]):
+                self._browser = None   # reconnect next time; the user closed that window or tab
+                raise BrowserUnavailable("That TRON browser window was closed, sir. Say 'open the TRON browser' "
+                                         "to use it again") from box["error"]
             raise box["error"]
         return box.get("value")
 
