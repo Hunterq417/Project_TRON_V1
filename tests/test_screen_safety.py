@@ -77,3 +77,28 @@ def test_focus_app_finds_a_browser_tab_when_no_window_matches(monkeypatch):
     monkeypatch.setattr(computer, "switch_to_tab", lambda q: 'switched to the "Jobs | LinkedIn" tab' if "linkedin" in q.lower() else "")
     assert "LinkedIn" in desktop_control.focus_app({"name": "LinkedIn"})
     assert "not open" in desktop_control.focus_app({"name": "Notion"})
+
+
+def test_places_tell_two_same_named_controls_apart():
+    from ctypes import wintypes
+    frame = wintypes.RECT(0, 0, 1000, 1000)
+    at = lambda l, t, r, b: SimpleNamespace(CurrentBoundingRectangle=wintypes.RECT(l, t, r, b))
+    assert computer._place(at(480, 10, 520, 40), frame) == "top"            # LinkedIn's top-bar "Jobs"
+    assert computer._place(at(100, 300, 160, 330), frame) == "middle left"  # the green "Jobs" filter
+    assert computer._place(at(900, 950, 990, 990), frame) == "bottom right"
+
+
+def test_web_only_services_open_as_websites(monkeypatch):
+    import app_index
+    import tools
+    monkeypatch.setattr(app_index, "resolve_start_app", lambda name: None)
+    monkeypatch.setattr(app_index, "resolve", lambda name, index: None)
+    monkeypatch.setattr(app_index, "try_direct_launch", lambda name: False)
+    monkeypatch.setattr(tools, "_get_app_index", lambda: {})
+    opened = []
+    monkeypatch.setattr(desktop_control, "open_website", lambda args, cfg=None: opened.append(args["url"]) or "opened")
+    tools._open_target({"name": "Zee5"}, {})
+    tools._open_target({"name": "zee five"}, {})
+    tools._open_target({"name": "Prime Video"}, {})
+    assert opened == ["www.zee5.com", "www.zee5.com", "www.primevideo.com"]
+    assert tools.web_service("hotstar.com") == "www.hotstar.com" and tools.web_service("Notepad") == ""

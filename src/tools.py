@@ -40,6 +40,36 @@ def _get_app_index():
     return _APP_INDEX_CACHE
 
 
+# Services people "open" that are websites, not installed apps. Only used once no installed app matched.
+WEB_SERVICES = {
+    "zee5": "www.zee5.com", "zeefive": "www.zee5.com", "hotstar": "www.hotstar.com", "jiohotstar": "www.hotstar.com",
+    "disneyhotstar": "www.hotstar.com", "sonyliv": "www.sonyliv.com", "jiocinema": "www.jiocinema.com",
+    "netflix": "www.netflix.com", "primevideo": "www.primevideo.com", "amazonprime": "www.primevideo.com",
+    "mxplayer": "www.mxplayer.in", "crunchyroll": "www.crunchyroll.com", "miruro": "www.miruro.tv",
+    "youtube": "www.youtube.com", "youtubemusic": "music.youtube.com", "spotify": "open.spotify.com",
+    "gmail": "mail.google.com", "googledrive": "drive.google.com", "drive": "drive.google.com",
+    "googledocs": "docs.google.com", "googlesheets": "sheets.google.com", "googlecalendar": "calendar.google.com",
+    "googlemeet": "meet.google.com", "googlemaps": "maps.google.com", "instagram": "www.instagram.com",
+    "facebook": "www.facebook.com", "twitter": "x.com", "linkedin": "www.linkedin.com", "github": "github.com",
+    "reddit": "www.reddit.com", "chatgpt": "chatgpt.com", "gemini": "gemini.google.com", "claude": "claude.ai",
+    "whatsapp": "web.whatsapp.com", "whatsappweb": "web.whatsapp.com", "amazon": "www.amazon.in",
+    "flipkart": "www.flipkart.com", "swiggy": "www.swiggy.com", "zomato": "www.zomato.com", "canva": "www.canva.com",
+    "notion": "www.notion.so", "figma": "www.figma.com", "cricbuzz": "www.cricbuzz.com", "espncricinfo": "www.espncricinfo.com",
+}
+
+
+def web_service(name: str) -> str:
+    """The website for a spoken service name ("Zee5", "zee five", "prime video"), or "" if it isn't one."""
+    import re
+    key = re.sub(r"[^a-z0-9]", "", name.lower().replace(" five", "5"))
+    key = key.removesuffix("com").removesuffix("app").removesuffix("website") or key
+    if key in WEB_SERVICES:
+        return WEB_SERVICES[key]
+    if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|in|org|net|io|ai|tv|so|app|co)", name.strip().lower()):
+        return name.strip().lower()                      # they said a web address ("zee5.com")
+    return ""
+
+
 def _open_target(args, cfg):
     """Windows' own app list first, then local shortcuts and files, then a bare
     name as a last resort.
@@ -66,6 +96,9 @@ def _open_target(args, cfg):
 
     if app_index.try_direct_launch(name):
         return f'opened "{name}"'
+    site = web_service(name)
+    if site:   # the log: "open Zee5" -> "could not find anything called Zee5"; it's a website, not an app
+        return desktop_control.open_website({"url": site}, cfg)
     # Nothing by that spelling: what was heard may be a sound-alike ("cloud code" for Claude).
     apps = app_index.start_apps()
     close = app_index.sounds_like(name, apps.keys())

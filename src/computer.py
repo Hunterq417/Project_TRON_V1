@@ -105,26 +105,47 @@ def screen_elements(args, cfg=None) -> str:
     _elements.clear()
     _listed_names.clear()
     lines, seen = [], set()
+    frame = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(frame))
     for i in range(found.Length):
         element = found.GetElement(i)
         kind = _KINDS.get(element.CurrentControlType)
         name = (element.CurrentName or "").strip()
         if not kind or not name or element.CurrentIsOffscreen or not element.CurrentIsEnabled:
             continue
-        key = (kind, name)
+        place = _place(element, frame)
+        # LinkedIn has a "Jobs" link in the top bar and a green "Jobs" filter under the search box. Keeping only
+        # the first "Jobs" made TRON click the top-bar one when the user meant the filter.
+        key = (kind, name, place)
         if key in seen:
             continue
         seen.add(key)
         number = len(_elements) + 1
         _elements[number] = element
         _listed_names[number] = name
-        lines.append(f'{number}. {kind} "{name[:60]}"')
+        lines.append(f'{number}. {kind} "{name[:60]}"' + (f" ({place})" if place else ""))
         if number >= _MAX:
             lines.append("(more not shown; scroll or name the app to narrow it)")
             break
     if not lines:
         return f'"{title}" shows nothing I can click, sir'
     return f'Window "{title}":\n' + "\n".join(lines)
+
+
+def _place(element, frame) -> str:
+    """Where a control sits in its window, in the words people point with: "top left", "middle", "bottom right"."""
+    try:
+        r = element.CurrentBoundingRectangle
+        width, height = frame.right - frame.left, frame.bottom - frame.top
+        if width <= 0 or height <= 0:
+            return ""
+        x = ((r.left + r.right) / 2 - frame.left) / width
+        y = ((r.top + r.bottom) / 2 - frame.top) / height
+    except Exception:
+        return ""
+    row = "top" if y < 0.2 else "bottom" if y > 0.8 else "middle"
+    col = "left" if x < 0.33 else "right" if x > 0.67 else ""
+    return f"{row} {col}".strip() if not (row == "middle" and not col) else "middle"
 
 
 def element_name(number) -> str:

@@ -478,7 +478,7 @@ def open_website(args, cfg=None) -> str:
     exe = _BROWSER_EXE.get(str(args.get("browser", "")).strip().lower())
     try:
         if exe:
-            subprocess.run(["cmd", "/c", "start", "", exe, url], check=True,
+            subprocess.run(["cmd", "/c", "start", "", exe, url.replace("&", "^&")], check=True,
                            stdin=subprocess.DEVNULL, creationflags=_CREATE_NO_WINDOW)
         else:
             os.startfile(url)
