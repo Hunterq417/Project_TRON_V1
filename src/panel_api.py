@@ -36,6 +36,12 @@ PLAIN = ("smtp_host", "smtp_user", "hotspot_ssid", "hotkey")
 SWITCHES = ("local_brain_enabled", "memory_enabled", "brain_debug", "camera_enabled", "screen_enabled", "greet_by_face", "only_obey_owner",
             "announce_calls", "announce_messages")
 _FAIL = re.compile(r"\b(fail|couldn't|could not|can't|cannot|isn't|not found|no tool|error|refused)", re.I)
+_REPORTS = {"recall_activity", "browser_knowledge", "screen_elements", "list_windows"}   # listings, never "failed"
+
+
+def _failed(tool: str, result) -> bool:
+    """Judge an action by its first line: listings quote window names like "error analysis" further down."""
+    return tool not in _REPORTS and bool(_FAIL.search(str(result or "").split("\n", 1)[0][:160]))
 
 
 def _cfg() -> dict:
@@ -98,7 +104,7 @@ class Api:
                 continue
             result = str(row.get("result", "")).strip().rstrip(".").replace(", sir", "")
             text = result[:1].upper() + result[1:140] if result else row.get("tool", "").replace("_", " ")
-            feed.append([at.strftime("%H:%M"), text, bool(_FAIL.search(result))])
+            feed.append([at.strftime("%H:%M"), text, _failed(str(row.get("tool", "")), result)])
             if len(feed) == 14:
                 break
         return {"who": config.active_assistant(data).get("id", "tron"), "user": name or "there",
@@ -220,7 +226,7 @@ class Api:
         for row in self._activity():
             at = self._local(row.get("at"))
             if at is not None:
-                acts.append((at.replace(tzinfo=None), str(row.get("tool", "")), bool(_FAIL.search(str(row.get("result", ""))))))
+                acts.append((at.replace(tzinfo=None), str(row.get("tool", "")), _failed(str(row.get("tool", "")), row.get("result"))))
         lat = []
         for row in self._latency_rows():
             try:

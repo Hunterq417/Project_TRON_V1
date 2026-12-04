@@ -175,6 +175,8 @@ def test_misheard_names_are_matched_by_sound():
     assert app_index.sounds_like("cloud code", names)[0][0] == "claude"
     assert app_index.sounds_like("spot if i", names)[0][0] == "spotify"
     assert app_index.sounds_like("chat gpt", names)[0][0] == "chatgpt"
+    # "Mini Tray" opened Omen Gaming Hub: "mini" and "omen" share only m-n, too little to call it a match
+    assert all(r < 0.85 for _n, r in app_index.sounds_like("mini tray", ["omen gaming hub", "narrator"]))
     assert app_index.sounds_like("xylophone", names) == []
 
 

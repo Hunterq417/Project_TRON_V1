@@ -142,7 +142,7 @@ def sound_key(text: str) -> str:
     key = re.sub(r"[^a-z]", "", text.lower())
     key = key.replace("ph", "f").replace("ck", "k").replace("q", "k")
     key = re.sub(r"[aeiouyw]", "", key)
-    return re.sub(r"(.)+", r"", key)
+    return re.sub(r"(.)\1+", r"\1", key)
 
 
 def sounds_like(query: str, names) -> list:
@@ -158,7 +158,9 @@ def sounds_like(query: str, names) -> list:
             pk = sound_key(part)
             if len(pk) < 2:
                 continue
-            ratio = max(difflib.SequenceMatcher(None, pk, key).ratio(), difflib.SequenceMatcher(None, pk, first).ratio())
+            ratio = difflib.SequenceMatcher(None, pk, key).ratio()
+            if len(pk) >= 3:      # "mini" (m-n) against "Omen" (m-n) is a coin flip, not a match; "cloud" (c-l-d) is
+                ratio = max(ratio, difflib.SequenceMatcher(None, pk, first).ratio())
             ratio -= 0.1 * i          # every dropped word makes it a bit less sure
             if ratio > best.get(name, 0):
                 best[name] = ratio

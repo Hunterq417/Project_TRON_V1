@@ -146,3 +146,9 @@ def test_usage_counts_requests_actions_and_reply_times(tmp_path, monkeypatch):
     assert (day["label"], day["conversations"], day["requests"], day["actions"], day["worked"], day["reply"]) == \
         ("today", 1, 2, 3, 67, 2.0)
     assert u["top"][0] == ["open_target", 2, 1] and u["days"][-1]["requests"] == 2 and len(u["days"]) == 7
+
+
+def test_a_listing_that_mentions_error_is_not_a_failed_action():
+    assert not panel_api._failed("screen_elements", 'Window "Claude":\n25. Button "Tron project error analysis"')
+    assert not panel_api._failed("open_target", 'opened "Notepad"\n(the last one couldn\'t start)')
+    assert panel_api._failed("open_target", 'could not find anything called "Zee5", sir')

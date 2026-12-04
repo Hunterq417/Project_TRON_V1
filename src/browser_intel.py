@@ -581,6 +581,30 @@ def _done(action: str, evidence: List[str]) -> str:
 
 
 # --------------------------------------------------------------------------- the tools
+_PLAYERS = {"brave.exe": "Brave", "chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox",
+            "opera.exe": "Opera", "vlc.exe": "VLC", "spotify.exe": "Spotify", "wmplayer.exe": "Media Player",
+            "microsoft.media.player.exe": "Media Player", "netflix.exe": "Netflix"}
+
+
+def watching_elsewhere() -> str:
+    """What other browsers and players show in their titles, for "what am I watching" when the TRON browser is
+    closed. The log had TRON answer "the TRON browser isn't open" while a Demon Slayer tab was plainly in Brave."""
+    import desktop_control
+    seen = []
+    for _hwnd, title, process in desktop_control._open_windows():
+        app = _PLAYERS.get((process or "").lower())
+        if not app:
+            continue
+        title = title.rsplit(" - ", 1)[0] if title.endswith(app) or title.endswith(f"{app} Browser") else title
+        if title and title not in (t for t, _a in seen):
+            seen.append((title, app))
+    if not seen:
+        return ""
+    return ("The TRON browser isn't open, but these are on screen: "
+            + "; ".join(f'"{t}" in {a}' for t, a in seen[:5])
+            + ". Answer from the titles (look_up can fetch a summary); call look_at_screen for more.")
+
+
 def browser_media(args, cfg=None) -> str:
     """Tool: control the video in the TRON browser and report only what was verified."""
     action = str((args or {}).get("action", "")).strip().lower().replace(" ", "_")
@@ -595,6 +619,11 @@ def browser_media(args, cfg=None) -> str:
             # Not the TRON browser: Windows' view of any browser can still do these (desktop_control.video_control).
             import desktop_control
             return desktop_control.video_control({"action": fallback[action]})
+        if action == "status":
+            try:
+                return watching_elsewhere() or str(exc)
+            except Exception:
+                return str(exc)
         return str(exc)
     except TimeoutError:
         cancel()   # or the job keeps the browser thread busy and every command after it times out too

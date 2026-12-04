@@ -32,6 +32,7 @@ _KINDS = {  # UIA control type id -> what we call it
 _MAX = 60
 _elements: dict = {}   # number -> UIA element, from the last screen_elements call
 _listed_names: dict = {}   # number -> the name it had when listed: a page that redrew reuses elements
+_last_app = [""]          # the app the last list was made for, so a stale click can re-list the same window
 _SEARCH_DIRS = ("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music", "OneDrive")
 
 
@@ -93,6 +94,7 @@ def _target_window(app: str):
 def screen_elements(args, cfg=None) -> str:
     """Tool: the clickable controls in the front window (or a named app's), numbered."""
     app = str(args.get("app", "")).strip()
+    _last_app[0] = app
     hwnd, title = _target_window(app)
     if not hwnd:
         return "there's no window in front, sir"
@@ -126,11 +128,36 @@ def screen_elements(args, cfg=None) -> str:
 
 
 def element_name(number) -> str:
-    element = _elements.get(int(number)) if str(number).isdigit() else None
-    try:
-        return element.CurrentName or "" if element is not None else ""
-    except Exception:
+    """What item N is called now; for a number whose list went stale, what it was called (the Delete guard needs it)."""
+    if not str(number).isdigit():
         return ""
+    element = _elements.get(int(number))
+    try:
+        return (element.CurrentName or "") if element is not None else _listed_names.get(int(number), "")
+    except Exception:
+        return _listed_names.get(int(number), "")
+
+
+def _rescan() -> None:
+    screen_elements({"app": _last_app[0]})
+
+
+def _find_by_name(wanted: str):
+    """Re-list the same window and return (number, element) for the one control called `wanted`, else None.
+    The model often clicks a number from an old list ("Next" after the page moved on); the name is still right."""
+    wanted = wanted.strip().lower()
+    if not wanted:
+        return None
+    try:
+        _rescan()
+    except Exception:
+        return None
+    exact = [n for n, label in _listed_names.items() if label.strip().lower() == wanted]
+    if not exact:
+        exact = [n for n, label in _listed_names.items() if wanted in label.strip().lower()]
+    if len(exact) != 1:        # none, or two "Next" buttons: guessing is how the wrong thing gets clicked
+        return None
+    return exact[0], _elements.get(exact[0])
 
 
 def _real_click(element, double=False) -> None:
@@ -150,22 +177,30 @@ def _real_click(element, double=False) -> None:
 
 
 def click_element(args, cfg=None) -> str:
-    """Tool: click item N from the last screen_elements list. double=True opens files and rows."""
+    """Tool: click item N from the last screen_elements list, or the control called `name`. double=True opens."""
+    by_name = str(args.get("name", "") or "").strip()
     try:
         number = int(args.get("number"))
     except (TypeError, ValueError):
+        number = None
+    if number is None and not by_name:
         return "which number should I click, sir? Call screen_elements first"
-    element = _elements.get(number)
-    if element is None:
-        return "that number isn't on the list any more; call screen_elements again"
+    element = _elements.get(number) if number is not None else None
+    was = _listed_names.get(number, "") if number is not None else ""
+    stale = element is None or (element_name(number) or "").strip() != was.strip()
+    if stale or (by_name and by_name.lower() not in was.lower()):
+        # The list is old (a click or a redraw since): #20 was "Clear Selection" and by then was something blank,
+        # so a blind click landed elsewhere. Re-list the window and click the control by its name instead.
+        _elements.clear()
+        found = _find_by_name(by_name or was)
+        if found is None or found[1] is None:
+            if was:
+                return (f'the screen changed since I listed it (#{number} was "{was}") and I can\'t find just one '
+                        '"' + (by_name or was) + '" now. Call screen_elements again and pick from the new list')
+            return f'I don\'t see "{by_name}" on the screen, sir; call screen_elements and pick a number'
+        number, element = found
     double = bool(args.get("double", False))
     name = element_name(number)
-    if name.strip() != _listed_names.get(number, name).strip():
-        # The page redrew since the list was made: #20 was "Clear Selection", by then it was something blank,
-        # and the click landed elsewhere. Never click a number whose control has changed.
-        _elements.clear()
-        return (f'the screen changed since I listed it (#{number} was "{_listed_names.get(number, "")}"). '
-                "Call screen_elements again and pick from the new list")
     _elements.clear()   # a click usually changes the page: the next click needs a fresh list
     _uia_obj, lib = _uia()
     try:
@@ -310,11 +345,12 @@ DECLARATIONS = [
     },
     {
         "name": "click_element",
-        "description": "Click item number N from the latest screen_elements list. double=true to open a file or folder.",
+        "description": ("Click item number N from the latest screen_elements list, or the control by its exact "
+                        "name (e.g. name='Next'). double=true to open a file or folder."),
         "parameters": {"type": "object", "properties": {
             "number": {"type": "integer"},
-            "double": {"type": "boolean", "description": "Double-click, e.g. to open a file in File Explorer."}},
-            "required": ["number"]},
+            "name": {"type": "string", "description": "The control's name as listed, when the number may be stale."},
+            "double": {"type": "boolean", "description": "Double-click, e.g. to open a file in File Explorer."}}},
     },
     {
         "name": "type_text",

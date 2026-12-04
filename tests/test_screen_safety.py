@@ -18,8 +18,47 @@ def test_a_number_whose_control_changed_is_never_clicked(monkeypatch):
     element.CurrentName = ""                                   # the page re-rendered
     clicked = []
     monkeypatch.setattr(computer, "_real_click", lambda el, double=False: clicked.append(el))
+    monkeypatch.setattr(computer, "_rescan", lambda: None)     # the fresh list no longer has it
     reply = computer.click_element({"number": 20})
     assert "screen changed" in reply and clicked == [] and 20 not in computer._elements
+
+
+def _fresh_list(monkeypatch, names):
+    def rescan():
+        computer._elements.clear(); computer._listed_names.clear()
+        for i, name in enumerate(names, 1):
+            computer._elements[i], computer._listed_names[i] = FakeElement(name), name
+    monkeypatch.setattr(computer, "_rescan", rescan)
+
+
+def test_a_stale_number_is_clicked_by_its_name_on_a_fresh_list(monkeypatch):
+    """The log: "click_element(number=22) -> that number isn't on the list any more" while the user said
+    "just click on the next button". Now the old list's name is looked up on a fresh list."""
+    computer._elements.clear(); computer._listed_names.clear()
+    computer._listed_names[22] = "Next"                        # listed earlier; a click since emptied _elements
+    _fresh_list(monkeypatch, ["Back", "Email", "Next"])
+    clicked = []
+    monkeypatch.setattr(computer, "_real_click", lambda el, double=False: clicked.append(el.CurrentName))
+    assert computer.click_element({"number": 22}).startswith('clicked "Next"') and clicked == ["Next"]
+    _fresh_list(monkeypatch, ["Next", "Next page"])            # two exact-ish matches: one exact wins
+    assert computer.click_element({"name": "next"}).startswith('clicked "Next"')
+    _fresh_list(monkeypatch, ["Next step", "Next page"])       # truly ambiguous: never guess
+    assert "don't see" in computer.click_element({"name": "next"}) and clicked == ["Next", "Next"]
+
+
+def test_a_by_name_delete_still_needs_a_spoken_yes():
+    import brain
+    guard = brain.Guard()
+    guard.user_said("go to the next page")
+    assert 'click "Delete"' in guard.check("click_element", {"name": "Delete"})
+
+
+def test_what_am_i_watching_reads_other_browsers_when_the_tron_browser_is_closed(monkeypatch):
+    import browser_intel
+    monkeypatch.setattr(desktop_control, "_open_windows", lambda: [
+        (1, "Watch Demon Slayer · Miruro - Brave", "brave.exe"), (2, "Inbox - Mail", "olk.exe")])
+    said = browser_intel.watching_elsewhere()
+    assert '"Watch Demon Slayer · Miruro" in Brave' in said and "Mail" not in said
 
 
 def test_nothing_is_typed_when_no_text_box_has_focus(monkeypatch):

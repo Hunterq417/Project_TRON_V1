@@ -166,8 +166,10 @@ def risky_click(name: str, args: dict) -> str:
     if name != "click_element":
         return ""
     import computer
-    label = computer.element_name(args.get("number", ""))
-    return label if _RISKY_CLICK.search(label or "") else ""
+    for label in (computer.element_name(args.get("number", "")), str(args.get("name", "") or "")):
+        if _RISKY_CLICK.search(label or ""):
+            return label
+    return ""
 
 
 def wifi_off(name: str, args: dict) -> bool:
