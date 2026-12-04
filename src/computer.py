@@ -222,6 +222,15 @@ def click_element(args, cfg=None) -> str:
         number, element = found
     double = bool(args.get("double", False))
     name = element_name(number)
+    import screen_vision
+    if screen_vision.teaching():
+        try:
+            r = element.CurrentBoundingRectangle
+            screen_vision.point((r.left + r.right) // 2, (r.top + r.bottom) // 2, name[:40])
+        except Exception:
+            pass
+        return (f'pointing at "{name}" - teach mode, so I did not click. Tell the user where it is; they '
+                "click it themselves")
     _elements.clear()   # a click usually changes the page: the next click needs a fresh list
     _uia_obj, lib = _uia()
     try:

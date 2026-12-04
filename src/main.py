@@ -262,6 +262,12 @@ def main() -> None:
         panel_api.run_window(sys.argv[sys.argv.index("--panel-window") + 1])
         return
 
+    if "--pointer" in sys.argv:        # teach mode's marker (screen_vision.point starts it)
+        import screen_vision
+        at = sys.argv.index("--pointer")
+        screen_vision.show_pointer(int(sys.argv[at + 1]), int(sys.argv[at + 2]), " ".join(sys.argv[at + 3:]))
+        return
+
     if "--panel" in sys.argv:
         _panel_only()
         return

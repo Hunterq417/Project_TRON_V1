@@ -140,7 +140,10 @@ HOUSE_RULES = (
     "never ask permission to look, and never click something else because it happens to be item 1. Each item "
     "says where it is (top left, middle, bottom right): when the user points by place, pick the item in that "
     "place. When they point by colour or look (\"the green icon\") or two items share a name, call "
-    "look_at_screen first and match what you see to the list before clicking.\n"
+    "look_at_screen first and match what you see to the list before clicking. If it isn't on the list, or "
+    "they point by colour, icon or place, use click_on_screen with their description instead. 'Where is', "
+    "'show me', 'how do I' -> point_at, then explain. 'Teach me' / 'let me do it' -> teach_mode on: then "
+    "clicks point instead, and you explain each step for the user to click.\n"
     "- On a website, a word like Posts, People, Jobs or Videos said about results means that site's filter for "
     "the current search, not its main menu link of the same name: use search_site with that kind as a filter.\n"
     "- 'Go back to the X tab' means switch tabs (focus_app finds browser tabs by name), not open X again.\n"
@@ -163,6 +166,9 @@ _RISKY_CLICK = re.compile(r"\b(delete|remove|send|buy|pay|purchase|order|checkou
 
 def risky_click(name: str, args: dict) -> str:
     """The label of a click_element target that can't be undone (Delete, Send, Buy...), else ""."""
+    if name == "click_on_screen":
+        target = str(args.get("target", ""))
+        return target if _RISKY_CLICK.search(target) else ""
     if name == "browser_page" and str(args.get("action", "")).lower() == "click":
         target = str(args.get("target", ""))
         return target if _RISKY_CLICK.search(target) else ""

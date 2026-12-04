@@ -18,6 +18,7 @@ import music
 import google_services
 import lookup
 import objects
+import screen_vision
 import routine
 import scheduler
 import shortcuts
@@ -420,6 +421,7 @@ TOOL_DISPATCH = {
     "check_watches": watcher.check_watches,
     "stop_watching": watcher.stop_watching,
     **computer.DISPATCH,
+    **screen_vision.DISPATCH,
 }
 
 TOOL_DECLARATIONS = [
@@ -1079,7 +1081,9 @@ _LOOK_VIA_CAMERA_DECLARATION = {
 
 VISION_TOOL_NAMES = {"look_at_screen", "look_via_camera"}
 # Declared only when the camera or screen is allowed (declarations_for), like the vision tools.
-PERMISSION_GATED = VISION_TOOL_NAMES | {"identify_object"}
+PERMISSION_GATED = VISION_TOOL_NAMES | {"identify_object", "click_on_screen", "point_at"}
+_SEE_AND_CLICK = [d for d in screen_vision.DECLARATIONS if d["name"] != "teach_mode"]
+TOOL_DECLARATIONS += [d for d in screen_vision.DECLARATIONS if d["name"] == "teach_mode"]
 
 
 def declarations_for(cfg) -> list:
@@ -1090,6 +1094,7 @@ def declarations_for(cfg) -> list:
     declarations = list(TOOL_DECLARATIONS)
     if cfg is not None and getattr(cfg, "screen_enabled", False):
         declarations.append(_LOOK_AT_SCREEN_DECLARATION)
+        declarations += _SEE_AND_CLICK
     if cfg is not None and getattr(cfg, "camera_enabled", False):
         declarations.append(_LOOK_VIA_CAMERA_DECLARATION)
     if cfg is not None and (getattr(cfg, "camera_enabled", False) or getattr(cfg, "screen_enabled", False)):
