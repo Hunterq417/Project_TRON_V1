@@ -465,6 +465,9 @@ class TronStateMachine:
         last_audio = [0.0]
         turn_calls = []   # this turn's (what the user said, tool, args, result), for learned shortcuts
         spoke_ns = [0]   # end of the user's latest speech, waiting for the reply's first audio (latency.py)
+        # Only a reply's FIRST audio is timed: mic noise while TRON talks used to restart the clock, so the next
+        # chunk of the same reply was logged as a 0.1 s "response".
+        replying = [False]
         ended_in_error = False
         fragments: list = []    # (role, text) in order: user/assistant speech, tool calls, notes
 
@@ -559,9 +562,9 @@ class TronStateMachine:
                                     continue      # not said to TRON: whatever the model says anyway stays unheard
                                 self._not_for_me_streak = 0
                                 guard.turn_over()
-                                if spoke_ns[0]:
+                                if spoke_ns[0] and not replying[0]:
                                     latency.record("response", spoke_ns[0])
-                                    spoke_ns[0] = 0
+                                spoke_ns[0], replying[0] = 0, True
                                 self._set_state(State.SPEAKING)
                                 # Off the loop: write() blocks until the device
                                 # buffer has room, which starved send_loop.
@@ -597,6 +600,7 @@ class TronStateMachine:
                                     guard.turn_over()
                             elif event["type"] == "turn_complete":
                                 self._quiet_turn = False
+                                replying[0] = False
                                 _learn_turn(list(turn_calls))
                                 turn_calls.clear()   # in place: assigning would make it this function's own name
                                 self._set_state(State.THINKING)

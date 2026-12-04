@@ -99,3 +99,50 @@ def test_delete_a_whole_conversation_or_one_line(tmp_path, monkeypatch):
 
     convo_log.write([("user", "next one")])                                   # TRON keeps logging afterwards
     assert "next one" in log.read_text(encoding="utf-8")
+
+
+def test_intelligence_reports_each_brain_without_sending_keys(tmp_path, monkeypatch):
+    import latency
+    import local_brain
+    import openrouter
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"gemini_api_key": "g-secret", "openrouter_api_key": "or-secret", "brain": "gemini"}),
+                    encoding="utf-8")
+    monkeypatch.setattr(config, "CONFIG_PATH", path)
+    monkeypatch.setattr(local_brain, "server_up", lambda timeout=2.0: False)
+    monkeypatch.setattr(panel_api.Api, "_ollama_models", staticmethod(lambda: []))
+    monkeypatch.setattr(openrouter, "key_problem", lambda key: "rejected")
+    monkeypatch.setattr(latency, "PATH", tmp_path / "latency.jsonl")
+    (tmp_path / "latency.jsonl").write_text("\n".join(json.dumps(r) for r in (
+        {"at": "2026-12-05T10:00:00", "kind": "response", "brain": "gemini", "us": 1_900_000},
+        {"at": "2026-12-05T10:00:01", "kind": "response", "brain": "gemini", "us": 80_000})), encoding="utf-8")
+    shown = panel_api.Api().intelligence()
+    assert shown["openrouter"] == "rejected" and shown["gemini_key"] and shown["ollama"] is False
+    assert shown["reply"]["gemini"] == 1.9                      # the bogus 0.08 s reading is left out
+    assert "secret" not in json.dumps(shown)
+
+
+def test_usage_counts_requests_actions_and_reply_times(tmp_path, monkeypatch):
+    import datetime
+    import convo_log
+    import latency
+    import memory
+    today = datetime.datetime.now()
+    stamp = today.strftime("%Y-%m-%d %H:%M:%S")
+    log = tmp_path / "log.txt"
+    log.write_text(f"\n===== {stamp} =====\nYOU:  open spotify\nDID:  open_target() -> opened\nYOU:  pause\n", encoding="utf-8")
+    monkeypatch.setattr(convo_log, "path", lambda: log)
+    acts = tmp_path / "activity.jsonl"
+    utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    acts.write_text("\n".join(json.dumps({"tool": t, "result": r, "at": utc}) for t, r in (
+        ("open_target", "opened Spotify, sir"), ("open_target", "I couldn't find Valorant"), ("set_volume", "done"))),
+        encoding="utf-8")
+    monkeypatch.setattr(memory, "_LOG_PATH", acts)
+    monkeypatch.setattr(latency, "PATH", tmp_path / "latency.jsonl")
+    (tmp_path / "latency.jsonl").write_text(json.dumps(
+        {"at": today.strftime("%Y-%m-%dT%H:%M:%S"), "kind": "response", "brain": "gemini", "us": 2_000_000}), encoding="utf-8")
+    u = panel_api.Api().usage()
+    day = u["totals"][0]
+    assert (day["label"], day["conversations"], day["requests"], day["actions"], day["worked"], day["reply"]) == \
+        ("today", 1, 2, 3, 67, 2.0)
+    assert u["top"][0] == ["open_target", 2, 1] and u["days"][-1]["requests"] == 2 and len(u["days"]) == 7

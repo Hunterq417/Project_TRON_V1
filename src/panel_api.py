@@ -86,7 +86,7 @@ class Api:
         try:
             import latency
             rows = [json.loads(l) for l in latency.PATH.read_text(encoding="utf-8").splitlines() if l.strip()]
-            replies = sorted(r["us"] for r in rows if r["kind"] == "response")
+            replies = sorted(r["us"] for r in rows if r["kind"] == "response" and r["us"] >= self._REAL_REPLY_US)
             typical = f"{replies[len(replies) // 2] / 1e6:.1f} s" if replies else "not measured yet"
         except (OSError, ValueError, ImportError):
             typical = "not measured yet"
@@ -163,6 +163,94 @@ class Api:
         import convo_log
         return _ok("Line deleted") if convo_log.delete_line(conv_id, index) else \
             {"ok": False, "message": "That line was already gone"}
+
+    # ------------------------------------------------------------ Intelligence and Usage
+    @staticmethod
+    def _latency_rows() -> list:
+        import latency
+        try:
+            return [json.loads(l) for l in latency.PATH.read_text(encoding="utf-8").splitlines() if l.strip()]
+        except (OSError, ValueError):
+            return []
+
+    # shortcut: replies logged before 2026-12-05 include bogus sub-0.25 s "responses" (a timing bug, fixed); no real
+    # Gemini reply is that fast, so they're skipped. Drop this once those old logs have rolled away.
+    _REAL_REPLY_US = 250_000
+
+    @staticmethod
+    def _median_s(values):
+        values = sorted(values)
+        return round(values[len(values) // 2] / 1e6, 1) if values else None
+
+    def intelligence(self):
+        """The brain's settings and the live state of everything it thinks with."""
+        import local_brain
+        data = _cfg()
+        replies = [r for r in self._latency_rows() if r.get("kind") == "response" and r["us"] >= self._REAL_REPLY_US]
+        key = str(data.get("openrouter_api_key") or "").strip()
+        if not key:
+            backup = "not set"
+        else:
+            import openrouter
+            backup = "rejected" if openrouter.key_problem(key) else "accepted"
+        gemini_key = str(data.get("gemini_api_key") or "")
+        return {"brain": data.get("brain", "gemini"),
+                "model": data.get("model_name", "gemini-3.1-flash-live-preview"),
+                "gemini_key": bool(gemini_key.strip()) and "YOUR_" not in gemini_key,
+                "local_enabled": data.get("local_brain_enabled", True) is not False,
+                "local_model": data.get("local_model", local_brain.DEFAULT_MODEL),
+                "local_models": self._ollama_models(), "ollama": local_brain.server_up(timeout=1.0),
+                "openrouter": backup,
+                "reply": {b: self._median_s([r["us"] for r in replies if r.get("brain") == b]) for b in ("gemini", "local")}}
+
+    def usage(self):
+        """How much TRON is used and how fast it is: from the conversation log, the activity log and latency.jsonl."""
+        import collections
+        now = datetime.datetime.now()
+        periods = {"today": now.replace(hour=0, minute=0, second=0, microsecond=0),
+                   "7 days": now - datetime.timedelta(days=7), "all time": datetime.datetime.min}
+        sessions = []
+        for stamp, body in self._sessions():
+            try:
+                sessions.append((datetime.datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S"),
+                                 sum(1 for l in body.splitlines() if l.startswith("YOU:"))))
+            except ValueError:
+                continue
+        acts = []
+        for row in self._activity():
+            at = self._local(row.get("at"))
+            if at is not None:
+                acts.append((at.replace(tzinfo=None), str(row.get("tool", "")), bool(_FAIL.search(str(row.get("result", ""))))))
+        lat = []
+        for row in self._latency_rows():
+            try:
+                lat.append((datetime.datetime.strptime(row["at"], "%Y-%m-%dT%H:%M:%S"), row))
+            except (KeyError, ValueError):
+                continue
+        totals = []
+        for label, since in periods.items():
+            done = [a for a in acts if a[0] >= since]
+            totals.append({"label": label, "conversations": sum(1 for at, _n in sessions if at >= since),
+                           "requests": sum(n for at, n in sessions if at >= since), "actions": len(done),
+                           "worked": round(100 * sum(not a[2] for a in done) / len(done)) if done else None,
+                           "reply": self._median_s([r["us"] for at, r in lat if at >= since and r.get("kind") == "response"
+                                                    and r["us"] >= self._REAL_REPLY_US])})
+        counts = collections.Counter(tool for _at, tool, _f in acts)
+        failed = collections.Counter(tool for _at, tool, f in acts if f)
+        by_tool = collections.defaultdict(list)
+        for _at, r in lat:
+            if r.get("kind") == "tool" and r.get("detail"):
+                by_tool[r["detail"]].append(r["us"])
+        slow = sorted(((self._median_s(v), t) for t, v in by_tool.items() if len(v) >= 3), reverse=True)[:6]
+        days = []
+        for back in range(6, -1, -1):
+            day = (now - datetime.timedelta(days=back)).date()
+            days.append({"day": day.strftime("%a %d"),
+                         "requests": sum(n for at, n in sessions if at.date() == day),
+                         "reply": self._median_s([r["us"] for at, r in lat if at.date() == day and r.get("kind") == "response"
+                                                  and r["us"] >= self._REAL_REPLY_US])})
+        return {"totals": totals, "top": [[t, n, failed[t]] for t, n in counts.most_common(8)],
+                "slowest": [[t, sec] for sec, t in slow], "days": days}
 
     # ------------------------------------------------------------ Memory
     def memory(self):
