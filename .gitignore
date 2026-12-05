@@ -33,3 +33,6 @@ dist_next/
 .gstack/
 .claude/
 google_client_secret.json
+
+# offline-brain training data: your own conversations, never committed
+training/data/
